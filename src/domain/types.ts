@@ -1,5 +1,7 @@
 // 领域核心类型定义
 
+import type { SpotProof } from './spot';
+
 /** 一个逻辑页：拥有稳定身份，内容可编辑、顺序可调整 */
 export interface LogicPage {
   /** 稳定身份，重新排程、重开工程后保持不变 */
@@ -117,6 +119,8 @@ export interface ProjectDocument {
   strategy: PlanStrategy;
   plan: ImpositionPlan | null;
   proofStatus: ProofStatus;
+  /** 每个逻辑页的专色校样（键为 LogicPage.id；虚构 C/M 墨分版） */
+  spotProofs: Record<string, SpotProof>;
   /** 已确认校样的快照；计划转待重审后仍保留，用于说明旧文件对应旧内容 */
   confirmedSnapshot: ProofSnapshot | null;
   /** 每次内容/参数变更递增，用于检测确认后变更 */

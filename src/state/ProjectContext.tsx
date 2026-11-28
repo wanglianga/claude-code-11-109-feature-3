@@ -21,11 +21,15 @@ import {
 import { createProject, parseImport, toExport } from '../db/project';
 import { computeFingerprint } from '../domain/fingerprint';
 import type { ProjectDocument } from '../domain/types';
-import { pagesInOrder, projectReducer, type ProjectAction } from './reducer';
+import { pagesInOrder, projectReducer, type ProjectAction, type SpotSnapshot } from './reducer';
 
 export interface ProjectContextValue {
   doc: ProjectDocument;
   confirmError: string | null;
+  /** 专色编辑的分类错误提示 */
+  spotError: string | null;
+  /** 专色撤销/重做栈深度（键为 LogicPage.id），用于按钮禁用态 */
+  spotHistory: Record<string, { undo: SpotSnapshot[]; redo: SpotSnapshot[] }>;
   isSaving: boolean;
   /** 启动时发现上次写入中断（保存中关页） */
   recoveryNotice: string | null;
@@ -48,6 +52,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(projectReducer, null, () => ({
     doc: createProject('18 页示例订单'),
     confirmError: null,
+    spotError: null,
+    spotHistory: {},
   }));
   const [ready, setReady] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -210,6 +216,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     () => ({
       doc: state.doc,
       confirmError: state.confirmError,
+      spotError: state.spotError,
+      spotHistory: state.spotHistory,
       isSaving,
       recoveryNotice,
       dispatch,

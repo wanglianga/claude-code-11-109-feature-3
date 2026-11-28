@@ -94,3 +94,101 @@ describe('工程 JSON 导出与重开', () => {
     expect(() => parseImport(JSON.stringify(bad))).toThrow(/不一致/);
   });
 });
+
+describe('专色校样持久化与迁移', () => {
+  it('schemaVersion 1 旧档迁移：补空专色集合', async () => {
+    const { migrateDocument, SCHEMA_VERSION } = await import('./project');
+    const legacy = createProject('旧档') as unknown as Record<string, unknown>;
+    delete legacy.spotProofs;
+    legacy.schemaVersion = 1;
+    const migrated = migrateDocument(legacy as never);
+    expect(migrated.spotProofs).toEqual({});
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+  });
+
+  it('重开工程：已确认墨版转待重审，墨位与来源数据原样保留', async () => {
+    const { computeSeparations, countInked, rasterizeSeparations, spotPlateStatus } =
+      await import('../domain/spot');
+    const doc = createProject('专色往返');
+    const pageId = doc.pageOrder[0];
+    const proof = {
+      pageId,
+      gridW: 4,
+      gridH: 4,
+      primitives: [
+        { id: 'prim_c', ink: 'C' as const, mode: 'knockout' as const, x: 0, y: 0, w: 4, h: 4 },
+        { id: 'prim_m', ink: 'M' as const, mode: 'knockout' as const, x: 1, y: 1, w: 2, h: 2 },
+      ],
+      version: 5,
+      reviewedVersion: 5,
+      confirmedVersion: 5,
+      confirmedAt: 1234,
+      lastConfirmed: null,
+    };
+    doc.spotProofs = { [pageId]: proof };
+    const before = countInked(
+      rasterizeSeparations(computeSeparations(4, 4, proof.primitives)),
+    );
+
+    const reopened = parseImport(JSON.stringify(toExport(doc)));
+    const reopenedProof = reopened.spotProofs[pageId];
+    // 待重审：确认标记降级，版本与图元原样保留
+    expect(reopenedProof.confirmedVersion).toBeNull();
+    expect(reopenedProof.reviewedVersion).toBeNull();
+    expect(reopenedProof.lastConfirmed).toEqual({ version: 5, at: 1234 });
+    expect(spotPlateStatus(reopenedProof)).toBe('pending-review');
+    expect(reopenedProof.version).toBe(5);
+    expect(reopenedProof.primitives).toEqual(proof.primitives);
+    // 核墨位：重开后重算的分版与重开前逐格相同
+    const after = countInked(
+      rasterizeSeparations(computeSeparations(4, 4, reopenedProof.primitives)),
+    );
+    expect(after).toEqual(before);
+    expect(after).toEqual({ C: 12, M: 4 });
+  });
+
+  it('专色数据损坏（非法色名）的工程被拒绝并指明位置', () => {
+    const doc = createProject('坏专色');
+    const pageId = doc.pageOrder[0];
+    doc.spotProofs = {
+      [pageId]: {
+        pageId,
+        gridW: 4,
+        gridH: 4,
+        primitives: [
+          { id: 'p1', ink: 'K', mode: 'knockout', x: 0, y: 0, w: 1, h: 1 },
+        ] as never,
+        version: 1,
+        reviewedVersion: null,
+        confirmedVersion: null,
+        confirmedAt: null,
+        lastConfirmed: null,
+      },
+    };
+    expect(() => parseImport(JSON.stringify(toExport(doc)))).toThrow(/专色校样.*非法色名/);
+  });
+
+  it('IndexedDB 往返完整保留专色校样', async () => {
+    const doc = createProject('专色落盘');
+    const pageId = doc.pageOrder[0];
+    doc.spotProofs = {
+      [pageId]: {
+        pageId,
+        gridW: 4,
+        gridH: 4,
+        primitives: [
+          { id: 'prim_c', ink: 'C', mode: 'knockout', x: 0, y: 0, w: 4, h: 4 },
+          { id: 'prim_m', ink: 'M', mode: 'overprint', x: 1, y: 1, w: 2, h: 2 },
+        ],
+        version: 3,
+        reviewedVersion: 3,
+        confirmedVersion: 3,
+        confirmedAt: 42,
+        lastConfirmed: null,
+      },
+    };
+    await putProject(doc);
+    const loaded = await getProject(doc.id);
+    expect(loaded!.spotProofs[pageId]).toEqual(doc.spotProofs[pageId]);
+  });
+});

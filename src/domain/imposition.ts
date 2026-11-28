@@ -124,3 +124,49 @@ export function locatePage(
   }
   return null;
 }
+
+/** 逻辑页在纸面上的精确位置：第几帖、第几张纸、正/背面、左/右页位 */
+export interface PagePressPosition {
+  signatureIndex: number;
+  /** 帖内局部页号（1..P） */
+  slot: number;
+  sheetIndex: number;
+  side: 'front' | 'back';
+  position: 'left' | 'right';
+}
+
+/** 反查：某逻辑页 id 当前落在哪张纸的哪一面哪个页位（专色校样定位源页用） */
+export function locatePageOnSheets(
+  signatures: Signature[],
+  pageId: string,
+): PagePressPosition | null {
+  for (const sig of signatures) {
+    const hit = Object.entries(sig.slotToPageId).find(([, id]) => id === pageId);
+    if (!hit) continue;
+    const slot = Number(hit[0]);
+    for (const sheet of sig.sheets) {
+      for (const side of ['front', 'back'] as const) {
+        const face = sheet[side];
+        if (face.leftSlot === slot) {
+          return {
+            signatureIndex: sig.signatureIndex,
+            slot,
+            sheetIndex: sheet.sheetIndex,
+            side,
+            position: 'left',
+          };
+        }
+        if (face.rightSlot === slot) {
+          return {
+            signatureIndex: sig.signatureIndex,
+            slot,
+            sheetIndex: sheet.sheetIndex,
+            side,
+            position: 'right',
+          };
+        }
+      }
+    }
+  }
+  return null;
+}

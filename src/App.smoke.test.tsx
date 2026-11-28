@@ -9,12 +9,14 @@ import { ProjectContext, type ProjectContextValue } from './state/ProjectContext
 /** 用真实 reducer 构造一个已就绪的上下文，绕过 IndexedDB 启动遮罩 */
 function harness(children: ReactNode) {
   const state = projectReducer(
-    { doc: createProject('冒烟订单'), confirmError: null },
+    { doc: createProject('冒烟订单'), confirmError: null, spotError: null, spotHistory: {} },
     { type: 'load', doc: createProject('冒烟订单') },
   );
   const value: ProjectContextValue = {
     doc: state.doc,
     confirmError: null,
+    spotError: null,
+    spotHistory: {},
     isSaving: false,
     recoveryNotice: null,
     dispatch: () => undefined,
@@ -55,5 +57,8 @@ describe('应用组件树冒烟渲染', () => {
     expect(html).toContain('2+2k');
     // 背面翻转固定说明
     expect(html).toContain('翻转');
+    // 专色校样面板
+    expect(html).toContain('专色校样');
+    expect(html).toContain('虚构 C/M 墨');
   });
 });

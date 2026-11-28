@@ -89,3 +89,40 @@ describe('书帖展开与反查', () => {
     expect(locatePage(sigs, 'nope')).toBeNull();
   });
 });
+
+describe('逻辑页纸面定位（专色校样定位源页用）', () => {
+  it('12 页帖 k=0：局部页号 1 在正面右页位，12 在正面左，2 在背面左', async () => {
+    const { locatePageOnSheets } = await import('./imposition');
+    const sig = buildSignature(0, 12, Array.from({ length: 12 }, (_, i) => `page_${i + 1}`));
+    expect(locatePageOnSheets([sig], 'page_1')).toEqual({
+      signatureIndex: 0,
+      slot: 1,
+      sheetIndex: 0,
+      side: 'front',
+      position: 'right',
+    });
+    expect(locatePageOnSheets([sig], 'page_12')).toEqual({
+      signatureIndex: 0,
+      slot: 12,
+      sheetIndex: 0,
+      side: 'front',
+      position: 'left',
+    });
+    expect(locatePageOnSheets([sig], 'page_2')).toEqual({
+      signatureIndex: 0,
+      slot: 2,
+      sheetIndex: 0,
+      side: 'back',
+      position: 'left',
+    });
+    // 第二张纸正面右页位是局部页号 3（1+2k，k=1）
+    expect(locatePageOnSheets([sig], 'page_3')).toEqual({
+      signatureIndex: 0,
+      slot: 3,
+      sheetIndex: 1,
+      side: 'front',
+      position: 'right',
+    });
+    expect(locatePageOnSheets([sig], 'page_999')).toBeNull();
+  });
+});

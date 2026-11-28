@@ -10,7 +10,8 @@
     "preview": "vite preview --host 0.0.0.0 --port 8080",
     "test": "vitest",
     "test:run": "vitest run",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "bench": "tsx bench/runSpotBench.ts"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -22,6 +23,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "fake-indexeddb": "^6.0.0",
     "jsdom": "^25.0.1",
+    "tsx": "^4.23.15",
     "typescript": "~5.6.3",
     "vite": "^5.4.11",
     "vitest": "^2.1.5"
